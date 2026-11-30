@@ -30,7 +30,8 @@ public class EfsStorageService {
     public Path rutaTicket(String claveRelativa) {
         Path ruta = base.resolve("tickets").resolve(claveRelativa).normalize();
         if (!ruta.startsWith(base)) {
-            throw new AlmacenamientoException("Ruta fuera del directorio EFS: " + claveRelativa);
+            LOG.error("Ruta fuera del directorio EFS: {}", claveRelativa);
+            throw new AlmacenamientoException("La ruta del ticket no es válida");
         }
         return ruta;
     }
@@ -45,7 +46,8 @@ public class EfsStorageService {
             permisosLectura(ruta);
             LOG.info("Archivo guardado en EFS: {} ({} bytes)", ruta, datos.length);
         } catch (IOException e) {
-            throw new AlmacenamientoException("No fue posible escribir el archivo en EFS: " + ruta, e);
+            LOG.error("No se pudo escribir en EFS: {}", ruta, e);
+            throw new AlmacenamientoException("No fue posible guardar el ticket en EFS", e);
         }
     }
 
@@ -62,7 +64,8 @@ public class EfsStorageService {
         try {
             return Files.readAllBytes(ruta);
         } catch (IOException e) {
-            throw new AlmacenamientoException("No fue posible leer el archivo desde EFS: " + ruta, e);
+            LOG.error("No se pudo leer desde EFS: {}", ruta, e);
+            throw new AlmacenamientoException("No fue posible leer el ticket desde EFS", e);
         }
     }
 
@@ -78,7 +81,8 @@ public class EfsStorageService {
             }
             return borrado;
         } catch (IOException e) {
-            throw new AlmacenamientoException("No fue posible eliminar el archivo de EFS: " + ruta, e);
+            LOG.error("No se pudo eliminar de EFS: {}", ruta, e);
+            throw new AlmacenamientoException("No fue posible eliminar el ticket de EFS", e);
         }
     }
 }

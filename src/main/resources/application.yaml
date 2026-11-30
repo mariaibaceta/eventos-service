@@ -41,3 +41,10 @@ app:
   efs:
     # En el contenedor es /app/efs (volumen /mnt/efs de la EC2, montado desde EFS).
     base-path: ${EFS_BASE_PATH:./efs-local}
+  # Proveedor de identidad (Azure). Sin estos valores la aplicación no arranca (ver .env.example).
+  seguridad:
+    issuer: ${JWT_ISSUER_URI:}
+    jwk-set-uri: ${JWT_JWK_SET_URI:}
+    audiencias: ${JWT_AUDIENCE:}
+    claim-rol: ${JWT_ROL_CLAIM:}
+    claim-usuario: ${JWT_USUARIO_CLAIM:}

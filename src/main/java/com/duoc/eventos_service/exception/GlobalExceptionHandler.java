@@ -48,6 +48,11 @@ public class GlobalExceptionHandler {
         return respuesta(HttpStatus.BAD_GATEWAY, ex.getMessage(), req, List.of());
     }
 
+    @ExceptionHandler(PermisoDenegadoException.class)
+    ResponseEntity<ErrorResponse> permisoDenegado(PermisoDenegadoException ex, HttpServletRequest req) {
+        return respuesta(HttpStatus.FORBIDDEN, ex.getMessage(), req, List.of());
+    }
+
     @ExceptionHandler(S3AccesoDenegadoException.class)
     ResponseEntity<ErrorResponse> accesoDenegado(S3AccesoDenegadoException ex, HttpServletRequest req) {
         return respuesta(HttpStatus.FORBIDDEN, ex.getMessage(), req, List.of());

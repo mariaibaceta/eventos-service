@@ -78,10 +78,17 @@ jobs:
           EFS_DNS: ${{ secrets.EFS_DNS }}
           DH_USER: ${{ secrets.DOCKERHUB_USERNAME }}
           DH_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          # Datos públicos de Azure (variables del repositorio, no secretos)
+          JWT_ISSUER_URI: ${{ vars.JWT_ISSUER_URI }}
+          JWT_JWK_SET_URI: ${{ vars.JWT_JWK_SET_URI }}
+          JWT_AUDIENCE: ${{ vars.JWT_AUDIENCE }}
+          JWT_ROL_CLAIM: ${{ vars.JWT_ROL_CLAIM }}
+          JWT_USUARIO_CLAIM: ${{ vars.JWT_USUARIO_CLAIM }}
         run: |
           # Las variables viajan por la entrada estándar del SSH, no por la línea de comandos
           {
-            for v in IMAGEN TAG S3_BUCKET EFS_DNS DH_USER DH_TOKEN; do printf 'export %s=%q\n' "$v" "${!v}"; done
+            for v in IMAGEN TAG S3_BUCKET EFS_DNS DH_USER DH_TOKEN \
+                     JWT_ISSUER_URI JWT_JWK_SET_URI JWT_AUDIENCE JWT_ROL_CLAIM JWT_USUARIO_CLAIM; do printf 'export %s=%q\n' "$v" "${!v}"; done
             cat .github/scripts/desplegar-ec2.sh
           } | ssh -i ~/.ssh/ec2.pem "$EC2_USER@$EC2_HOST" bash -s
 

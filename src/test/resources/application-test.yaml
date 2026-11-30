@@ -9,3 +9,10 @@ spring:
 app:
   s3:
     bucket: bucket-pruebas
+  # Valores ficticios: en las pruebas los tokens se firman con una llave generada en memoria (PruebaBase)
+  seguridad:
+    issuer: https://identidad.pruebas.local/v2.0
+    jwk-set-uri: https://identidad.pruebas.local/keys
+    audiencias: api-eventos-pruebas
+    claim-rol: roles
+    claim-usuario: preferred_username

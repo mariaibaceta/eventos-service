@@ -8,6 +8,7 @@ import com.duoc.eventos_service.model.Ticket;
 import com.duoc.eventos_service.repository.CompraRepository;
 import com.duoc.eventos_service.repository.EventoRepository;
 import com.duoc.eventos_service.repository.TicketRepository;
+import com.duoc.eventos_service.seguridad.ControlAcceso;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -43,9 +44,11 @@ public class TicketService {
     private final EfsStorageService efs;
     private final AwsS3Service s3;
     private final Clock reloj;
+    private final ControlAcceso acceso;
 
     public TicketService(TicketRepository tickets, CompraRepository compras, EventoRepository eventos,
-                         PdfService pdf, EfsStorageService efs, AwsS3Service s3, Clock reloj) {
+                         PdfService pdf, EfsStorageService efs, AwsS3Service s3, Clock reloj,
+                         ControlAcceso acceso) {
         this.tickets = tickets;
         this.compras = compras;
         this.eventos = eventos;
@@ -53,6 +56,7 @@ public class TicketService {
         this.efs = efs;
         this.s3 = s3;
         this.reloj = reloj;
+        this.acceso = acceso;
     }
 
     /** Clave en S3 (y ruta relativa en EFS) según el formato del caso: /evento123/usuarioX/ticket001.pdf. */
@@ -64,6 +68,7 @@ public class TicketService {
     public TicketResponse generar(TicketRequest req) {
         Compra compra = compras.buscarConEvento(req.compraId())
                 .orElseThrow(() -> new RecursoNoEncontradoException("No existe la compra con id " + req.compraId()));
+        acceso.validarPropietario(compra.getUsuario());
         if (tickets.existsByCompraIdAndEstadoNot(compra.getId(), EstadoTicket.ELIMINADO)) {
             throw new ConflictoException("La compra " + compra.getId() + " ya tiene un ticket vigente. "
                     + "Use PUT /api/tickets/{id} para modificarlo");
@@ -92,7 +97,7 @@ public class TicketService {
     /** Sube (o vuelve a subir) a S3 el PDF que está en EFS. */
     @Transactional
     public TicketResponse subir(Long id) {
-        Ticket ticket = vigente(id);
+        Ticket ticket = propio(vigente(id));
         Path ruta = Path.of(ticket.getRutaEfs());
         if (!efs.existe(ruta)) {
             LOG.warn("El ticket {} no estaba en EFS; se regenera antes de subirlo", id);
@@ -103,12 +108,12 @@ public class TicketService {
     }
 
     public TicketResponse obtener(Long id) {
-        return aRespuesta(buscar(id), null);
+        return aRespuesta(propio(buscar(id)), null);
     }
 
     /** Descarga desde S3 y comprueba que el SHA-256 coincida con el registrado al generar el archivo. */
     public ArchivoDescarga descargar(Long id) {
-        Ticket ticket = vigente(id);
+        Ticket ticket = propio(vigente(id));
         if (ticket.getEstado() != EstadoTicket.SUBIDO) {
             throw new ConflictoException("El ticket " + id + " aún no está en S3. Use POST /api/tickets/" + id
                     + "/subir");
@@ -123,7 +128,8 @@ public class TicketService {
         if ((usuario == null || usuario.isBlank()) && eventoId == null) {
             throw new SolicitudInvalidaException("Indique el parámetro 'usuario', 'eventoId' o ambos");
         }
-        String filtroUsuario = usuario == null || usuario.isBlank() ? null : CompraService.normalizarUsuario(usuario);
+        String filtroUsuario = acceso.filtroUsuario(
+                usuario == null || usuario.isBlank() ? null : CompraService.normalizarUsuario(usuario));
         if (eventoId != null && !eventos.existsById(eventoId)) {
             throw new RecursoNoEncontradoException("No existe el evento con id " + eventoId);
         }
@@ -172,7 +178,7 @@ public class TicketService {
             throw new SolicitudInvalidaException("El nombre del asistente no puede quedar vacío");
         }
 
-        Ticket ticket = vigente(id);
+        Ticket ticket = propio(vigente(id));
         Compra compra = ticket.getCompra();
         if (req.cantidad() != null && !req.cantidad().equals(compra.getCantidad())) {
             eventos.bloquear(compra.getEvento().getId());
@@ -244,7 +250,8 @@ public class TicketService {
                         + Arrays.toString(EstadoTicket.values()));
             }
         }
-        String filtroUsuario = usuario == null || usuario.isBlank() ? null : CompraService.normalizarUsuario(usuario);
+        String filtroUsuario = acceso.filtroUsuario(
+                usuario == null || usuario.isBlank() ? null : CompraService.normalizarUsuario(usuario));
         List<TicketResponse> lista = tickets.historial(filtroUsuario, eventoId, filtroEstado,
                         desde == null ? null : desde.atStartOfDay(),
                         hasta == null ? null : hasta.plusDays(1).atStartOfDay())
@@ -292,8 +299,7 @@ public class TicketService {
             return null;
         } catch (AlmacenamientoException | S3AccesoDenegadoException | RecursoNoEncontradoException e) {
             LOG.warn("Ticket {} guardado en EFS, pero no se pudo subir a S3: {}", ticket.getId(), e.getMessage());
-            return "El ticket quedó guardado en EFS, pero no se pudo subir a S3 (" + e.getMessage()
-                    + "). Reintente con POST /api/tickets/" + ticket.getId() + "/subir";
+            return "El ticket quedó guardado en EFS, pero no se pudo subir a S3. Reintente con POST /api/tickets/" + ticket.getId() + "/subir";
         }
     }
 
@@ -309,6 +315,12 @@ public class TicketService {
     private Ticket buscar(Long id) {
         return tickets.buscarCompleto(id)
                 .orElseThrow(() -> new RecursoNoEncontradoException("No existe el ticket con id " + id));
+    }
+
+    /** Si quien opera es cliente, el ticket debe ser suyo (403). */
+    private Ticket propio(Ticket ticket) {
+        acceso.validarPropietario(ticket.getCompra().getUsuario());
+        return ticket;
     }
 
     private Ticket vigente(Long id) {

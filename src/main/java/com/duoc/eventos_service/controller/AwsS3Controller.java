@@ -11,7 +11,10 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
-/** Operaciones genéricas sobre un bucket (trabajo de S2, con las correcciones del docente). */
+/**
+ * Operaciones genéricas sobre un bucket (trabajo de S2, con las correcciones del docente).
+ * Solo para el rol admin y solo sobre el bucket configurado (S3_BUCKET).
+ */
 @RestController
 @RequestMapping("/s3/{bucket}")
 public class AwsS3Controller {
@@ -25,11 +28,13 @@ public class AwsS3Controller {
     /** Lista los objetos del bucket; con 'prefijo' muestra una carpeta, por ejemplo evento1/ana/. */
     @GetMapping("/objects")
     public List<S3ObjectDto> listar(@PathVariable String bucket, @RequestParam(required = false) String prefijo) {
+        servicio.validarBucketPermitido(bucket);
         return servicio.listar(bucket, prefijo);
     }
 
     @GetMapping("/object")
     public ResponseEntity<byte[]> descargar(@PathVariable String bucket, @RequestParam String key) {
+        servicio.validarBucketPermitido(bucket);
         byte[] datos = servicio.descargar(bucket, key);
         String nombre = key.substring(key.lastIndexOf('/') + 1);
         return Descargas.archivo(new ArchivoDescarga(nombre, "application/octet-stream", datos,
@@ -40,6 +45,7 @@ public class AwsS3Controller {
     @PostMapping("/object")
     public ResponseEntity<Void> subir(@PathVariable String bucket, @RequestParam String key,
                                       @RequestParam("file") MultipartFile file) {
+        servicio.validarBucketPermitido(bucket);
         servicio.crear(bucket, key, file);
         return ResponseEntity.status(HttpStatus.CREATED).build();
     }
@@ -48,6 +54,7 @@ public class AwsS3Controller {
     @PutMapping("/object")
     public ResponseEntity<Void> reemplazar(@PathVariable String bucket, @RequestParam String key,
                                            @RequestParam("file") MultipartFile file) {
+        servicio.validarBucketPermitido(bucket);
         servicio.reemplazar(bucket, key, file);
         return ResponseEntity.noContent().build();
     }
@@ -55,6 +62,7 @@ public class AwsS3Controller {
     /** Elimina el archivo validando antes que exista (404 si no existe). */
     @DeleteMapping("/object")
     public ResponseEntity<Void> eliminar(@PathVariable String bucket, @RequestParam String key) {
+        servicio.validarBucketPermitido(bucket);
         servicio.eliminar(bucket, key);
         return ResponseEntity.noContent().build();
     }

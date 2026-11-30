@@ -42,6 +42,14 @@ public class AwsS3Service {
         return bucketTickets;
     }
 
+    /** Los endpoints genéricos /s3/{bucket} solo operan sobre el bucket configurado; cualquier otro responde 404. */
+    public void validarBucketPermitido(String bucket) {
+        if (!bucketTickets().equals(bucket)) {
+            LOG.warn("Intento de operar sobre un bucket no permitido: {}", bucket);
+            throw new RecursoNoEncontradoException("El bucket indicado no existe o no está disponible");
+        }
+    }
+
     public List<S3ObjectDto> listar(String bucket, String prefijo) {
         return ejecutar(bucket, null, () -> {
             ListObjectsV2Request.Builder solicitud = ListObjectsV2Request.builder().bucket(bucket);
@@ -109,7 +117,7 @@ public class AwsS3Service {
         validarClave(clave);
         byte[] datos = leerArchivo(archivo);
         if (!existe(bucket, clave)) {
-            throw new RecursoNoEncontradoException("No existe el objeto '" + clave + "' en el bucket " + bucket);
+            throw new RecursoNoEncontradoException("No existe el objeto '" + clave + "' en S3");
         }
         subir(bucket, clave, datos, tipo(archivo), Map.of());
     }
@@ -118,7 +126,7 @@ public class AwsS3Service {
     public void eliminar(String bucket, String clave) {
         validarClave(clave);
         if (!existe(bucket, clave)) {
-            throw new RecursoNoEncontradoException("No existe el objeto '" + clave + "' en el bucket " + bucket);
+            throw new RecursoNoEncontradoException("No existe el objeto '" + clave + "' en S3");
         }
         ejecutar(bucket, clave, () -> {
             s3.deleteObject(DeleteObjectRequest.builder().bucket(bucket).key(clave).build());
@@ -139,15 +147,15 @@ public class AwsS3Service {
 
     private static RuntimeException traducir(S3Exception e, String bucket, String clave) {
         String codigo = codigo(e);
+        LOG.warn("S3 respondió {} {} para s3://{}/{}", e.statusCode(), codigo, bucket, clave);
         if (e instanceof NoSuchBucketException || "NoSuchBucket".equals(codigo)) {
-            return new RecursoNoEncontradoException("No existe el bucket: " + bucket);
+            return new RecursoNoEncontradoException("El bucket indicado no existe o no está disponible");
         }
         if (e instanceof NoSuchKeyException || e.statusCode() == 404) {
-            return new RecursoNoEncontradoException("No existe el objeto '" + clave + "' en el bucket " + bucket);
+            return new RecursoNoEncontradoException("No existe el objeto '" + clave + "' en S3");
         }
         if (e.statusCode() == 403) {
-            return new S3AccesoDenegadoException("AWS rechazó el acceso al bucket " + bucket
-                    + " (credenciales vencidas o sin permisos)", e);
+            return new S3AccesoDenegadoException("AWS rechazó el acceso a S3 (credenciales vencidas o sin permisos)", e);
         }
         return new AlmacenamientoException("Error de S3 (" + e.statusCode() + " " + codigo + ")", e);
     }

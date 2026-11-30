@@ -2,6 +2,8 @@
 # Se ejecuta en la EC2 (vía SSH desde GitHub Actions). Es idempotente: se puede correr las veces que sea necesario.
 set -euo pipefail
 : "${IMAGEN:?falta IMAGEN}" "${TAG:?falta TAG}" "${S3_BUCKET:?falta S3_BUCKET}" "${EFS_DNS:?falta EFS_DNS}"
+: "${JWT_ISSUER_URI:?falta JWT_ISSUER_URI}" "${JWT_JWK_SET_URI:?falta JWT_JWK_SET_URI}" "${JWT_AUDIENCE:?falta JWT_AUDIENCE}"
+: "${JWT_ROL_CLAIM:?falta JWT_ROL_CLAIM}" "${JWT_USUARIO_CLAIM:?falta JWT_USUARIO_CLAIM}"
 
 CONTENEDOR=eventos-service
 MONTAJE=/mnt/efs
@@ -40,6 +42,11 @@ sudo docker run -d --name "$CONTENEDOR" --restart unless-stopped -p 8080:8080 \
   -v "$DATOS":/app/data \
   -e S3_BUCKET="$S3_BUCKET" \
   -e AWS_REGION=us-east-1 \
+  -e JWT_ISSUER_URI="$JWT_ISSUER_URI" \
+  -e JWT_JWK_SET_URI="$JWT_JWK_SET_URI" \
+  -e JWT_AUDIENCE="$JWT_AUDIENCE" \
+  -e JWT_ROL_CLAIM="$JWT_ROL_CLAIM" \
+  -e JWT_USUARIO_CLAIM="$JWT_USUARIO_CLAIM" \
   "$IMAGEN:$TAG"
 
 echo "== 5. Verificación"
