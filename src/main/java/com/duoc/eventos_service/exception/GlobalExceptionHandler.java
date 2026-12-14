@@ -4,6 +4,7 @@ import com.duoc.eventos_service.dto.ErrorResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.amqp.AmqpException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -62,6 +63,13 @@ public class GlobalExceptionHandler {
     ResponseEntity<ErrorResponse> almacenamiento(AlmacenamientoException ex, HttpServletRequest req) {
         LOG.error("Error de almacenamiento: {}", ex.getMessage(), ex.getCause());
         return respuesta(HttpStatus.INTERNAL_SERVER_ERROR, ex.getMessage(), req, List.of());
+    }
+
+    @ExceptionHandler(AmqpException.class)
+    ResponseEntity<ErrorResponse> colas(AmqpException ex, HttpServletRequest req) {
+        LOG.error("Error de RabbitMQ en {} {}", req.getMethod(), req.getRequestURI(), ex);
+        return respuesta(HttpStatus.SERVICE_UNAVAILABLE, "RabbitMQ no está disponible. Intente nuevamente", req,
+                List.of());
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

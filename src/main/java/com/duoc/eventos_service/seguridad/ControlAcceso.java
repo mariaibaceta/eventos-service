@@ -12,8 +12,8 @@ import org.springframework.stereotype.Component;
 import java.util.Locale;
 
 /**
- * Propiedad de los datos: el admin opera sobre todo; el cliente solo sobre sus compras y tickets.
- * El usuario del cliente sale del claim configurado (JWT_USUARIO_CLAIM). Si es un correo, se usa la parte antes de '@'.
+ * Propiedad de los datos: el admin opera sobre todo; el rol descarga solo obtiene sus propios tickets.
+ * El usuario sale del claim configurado (JWT_USUARIO_CLAIM). Si es un correo, se usa la parte antes de '@'.
  */
 @Component
 public class ControlAcceso {
@@ -48,7 +48,7 @@ public class ControlAcceso {
         return usuario;
     }
 
-    /** 403 si un cliente intenta operar sobre una compra o un ticket de otro usuario. */
+    /** 403 si quien no es admin intenta operar sobre una compra o un ticket de otro usuario. */
     public void validarPropietario(String usuarioRecurso) {
         if (!esAdmin() && !usuarioDelToken().equals(usuarioRecurso)) {
             throw new PermisoDenegadoException("No tiene permiso para operar sobre compras o tickets de otro usuario");
@@ -57,7 +57,7 @@ public class ControlAcceso {
 
     /**
      * Filtro de usuario para consultas y descargas: el admin usa el que pide (o ninguno);
-     * el cliente siempre el suyo, y 403 si pide el de otra persona.
+     * los demás, siempre el suyo, y 403 si pide el de otra persona.
      */
     public String filtroUsuario(String pedido) {
         if (esAdmin()) {

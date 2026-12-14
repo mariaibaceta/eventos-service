@@ -70,7 +70,7 @@ jobs:
           chmod 600 ~/.ssh/ec2.pem
           ssh-keyscan -T 15 -H "$EC2_HOST" >> ~/.ssh/known_hosts
 
-      - name: Montar EFS y ejecutar el contenedor
+      - name: Montar EFS y ejecutar los contenedores
         env:
           IMAGEN: ${{ secrets.DOCKERHUB_USERNAME }}/eventos-service
           TAG: ${{ github.sha }}
@@ -78,6 +78,11 @@ jobs:
           EFS_DNS: ${{ secrets.EFS_DNS }}
           DH_USER: ${{ secrets.DOCKERHUB_USERNAME }}
           DH_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          DB_URL: ${{ secrets.DB_URL }}
+          DB_USERNAME: ${{ secrets.DB_USERNAME }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          RABBITMQ_USER: ${{ secrets.RABBITMQ_USER }}
+          RABBITMQ_PASSWORD: ${{ secrets.RABBITMQ_PASSWORD }}
           # Datos públicos de Azure (variables del repositorio, no secretos)
           JWT_ISSUER_URI: ${{ vars.JWT_ISSUER_URI }}
           JWT_JWK_SET_URI: ${{ vars.JWT_JWK_SET_URI }}
@@ -88,6 +93,7 @@ jobs:
           # Las variables viajan por la entrada estándar del SSH, no por la línea de comandos
           {
             for v in IMAGEN TAG S3_BUCKET EFS_DNS DH_USER DH_TOKEN \
+                     DB_URL DB_USERNAME DB_PASSWORD RABBITMQ_USER RABBITMQ_PASSWORD \
                      JWT_ISSUER_URI JWT_JWK_SET_URI JWT_AUDIENCE JWT_ROL_CLAIM JWT_USUARIO_CLAIM; do printf 'export %s=%q\n' "$v" "${!v}"; done
             cat .github/scripts/desplegar-ec2.sh
           } | ssh -i ~/.ssh/ec2.pem "$EC2_USER@$EC2_HOST" bash -s

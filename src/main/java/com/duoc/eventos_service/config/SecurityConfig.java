@@ -24,8 +24,9 @@ import java.util.stream.Stream;
 
 /**
  * Todas las rutas exigen un JWT válido de Azure (firma, issuer, audiencia y vigencia), salvo el health check.
- * El rol llega en un claim configurable y se transforma en ROLE_admin o ROLE_cliente.
- * La propiedad de compras y tickets (el cliente solo opera sobre lo suyo) se valida en ControlAcceso.
+ * El rol llega en un claim configurable y se transforma en ROLE_admin o ROLE_descarga:
+ * descarga solo puede descargar tickets y admin puede usar todo lo demás.
+ * La propiedad de los tickets (descarga solo obtiene los suyos) se valida en ControlAcceso.
  */
 @Configuration
 @EnableWebSecurity
@@ -33,7 +34,7 @@ import java.util.stream.Stream;
 public class SecurityConfig {
 
     public static final String ADMIN = "admin";
-    public static final String CLIENTE = "cliente";
+    public static final String DESCARGA = "descarga";
 
     @Bean
     SecurityFilterChain cadenaSeguridad(HttpSecurity http, SeguridadProperties props, RespuestasSeguridad respuestas)
@@ -46,12 +47,9 @@ public class SecurityConfig {
                 .authorizeHttpRequests(rutas -> rutas
                         .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
                         .requestMatchers("/error").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/eventos").hasRole(ADMIN)
-                        .requestMatchers(HttpMethod.GET, "/api/eventos/estadisticas", "/api/eventos/*/estadisticas")
-                        .hasRole(ADMIN)
-                        .requestMatchers(HttpMethod.DELETE, "/api/tickets/*").hasRole(ADMIN)
-                        .requestMatchers("/s3/**").hasRole(ADMIN)
-                        .anyRequest().hasAnyRole(ADMIN, CLIENTE))
+                        .requestMatchers(HttpMethod.GET, "/api/tickets/descargar", "/api/tickets/*/descargar")
+                        .hasRole(DESCARGA)
+                        .anyRequest().hasRole(ADMIN))
                 .oauth2ResourceServer(o -> o
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(conversor(props.claimRol())))
                         .authenticationEntryPoint(respuestas)

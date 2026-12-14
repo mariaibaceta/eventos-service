@@ -1,8 +1,14 @@
 spring:
   config:
     import: ""
+  # PostgreSQL y RabbitMQ corren en contenedores (PruebaBase); Testcontainers entrega la conexión real
   datasource:
-    url: jdbc:h2:mem:pruebas;DB_CLOSE_DELAY=-1
+    url: contenedor
+    username: contenedor
+    password: contenedor
+  rabbitmq:
+    username: contenedor
+    password: contenedor
   jpa:
     hibernate:
       ddl-auto: create-drop

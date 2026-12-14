@@ -1,5 +1,6 @@
 package com.duoc.eventos_service;
 
+import com.duoc.eventos_service.config.ColasProperties;
 import com.duoc.eventos_service.config.SecurityConfig;
 import com.duoc.eventos_service.config.SeguridadProperties;
 import com.jayway.jsonpath.JsonPath;
@@ -10,9 +11,11 @@ import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.junit.jupiter.api.BeforeEach;
+import org.springframework.amqp.rabbit.core.RabbitAdmin;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
@@ -25,7 +28,10 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.web.context.WebApplicationContext;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.testcontainers.rabbitmq.RabbitMQContainer;
 
 import java.nio.file.Path;
 import java.security.KeyPair;
@@ -45,7 +51,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @ActiveProfiles("test")
-@Import(PruebaBase.S3DePrueba.class)
+@Import(PruebaBase.EntornoDePrueba.class)
 public abstract class PruebaBase {
 
     /** Carpeta que simula el EFS; es una sola para todo el contexto de Spring compartido entre clases. */
@@ -73,13 +79,32 @@ public abstract class PruebaBase {
     @Autowired
     protected FakeS3Client s3;
 
+    @Autowired
+    protected RabbitAdmin rabbitAdmin;
+
+    @Autowired
+    protected ColasProperties colas;
+
     @DynamicPropertySource
     static void propiedades(DynamicPropertyRegistry registro) {
         registro.add("app.efs.base-path", () -> efsTemporal.toString());
     }
 
     @TestConfiguration
-    static class S3DePrueba {
+    static class EntornoDePrueba {
+        /** Mismas versiones que en la nube: RDS for PostgreSQL 18 y el contenedor de RabbitMQ de la EC2. */
+        @Bean
+        @ServiceConnection
+        PostgreSQLContainer postgres() {
+            return new PostgreSQLContainer("postgres:18");
+        }
+
+        @Bean
+        @ServiceConnection
+        RabbitMQContainer rabbitmq() {
+            return new RabbitMQContainer("rabbitmq:4.4.1-management");
+        }
+
         @Bean
         @Primary
         FakeS3Client fakeS3Client() {
@@ -99,10 +124,18 @@ public abstract class PruebaBase {
     @BeforeEach
     void preparar() {
         s3.reiniciar();
+        rabbitAdmin.initialize();
+        rabbitAdmin.purgeQueue(colas.cola1());
+        rabbitAdmin.purgeQueue(colas.cola2());
         sinToken = MockMvcBuilders.webAppContextSetup(contexto).apply(springSecurity()).build();
         mvc = MockMvcBuilders.webAppContextSetup(contexto).apply(springSecurity())
                 .defaultRequest(get("/").header(HttpHeaders.AUTHORIZATION, bearer(token("admin", "organizador"))))
                 .build();
+    }
+
+    /** Agrega a la petición un token con el rol descarga y el usuario indicado. */
+    protected static MockHttpServletRequestBuilder comoDescarga(MockHttpServletRequestBuilder req, String usuario) {
+        return req.header(HttpHeaders.AUTHORIZATION, bearer(token("descarga", usuario)));
     }
 
     protected static String bearer(String token) {

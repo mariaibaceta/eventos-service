@@ -22,6 +22,10 @@ public final class Checksums {
         return HexFormat.of().formatHex(sha256(datos));
     }
 
+    public static String hexABase64(String hex) {
+        return hex == null ? null : Base64.getEncoder().encodeToString(HexFormat.of().parseHex(hex));
+    }
+
     /** Formato que exige S3 en el encabezado x-amz-checksum-sha256. */
     public static String sha256Base64(byte[] datos) {
         return Base64.getEncoder().encodeToString(sha256(datos));

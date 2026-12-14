@@ -9,7 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class EventosServiceApplicationTests extends PruebaBase {
 
     @Test
-    @DisplayName("El contexto levanta sin AWS ni base de datos externa y expone el health check")
+    @DisplayName("El contexto levanta con PostgreSQL y RabbitMQ, sin AWS, y expone el health check")
     void contextoYHealth() throws Exception {
         mvc.perform(get("/actuator/health")).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("UP"));
         mvc.perform(get("/api/no-existe")).andExpect(status().isNotFound()).andExpect(jsonPath("$.status").value(404));

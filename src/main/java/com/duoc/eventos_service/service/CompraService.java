@@ -69,7 +69,7 @@ public class CompraService {
                 .orElseThrow(() -> new RecursoNoEncontradoException("No existe la compra con id " + id));
     }
 
-    /** La compra debe existir (404) y, si quien consulta es cliente, ser suya (403). */
+    /** La compra debe existir (404) y, si quien consulta no es admin, ser suya (403). */
     private Compra propia(Long id) {
         Compra compra = buscar(id);
         acceso.validarPropietario(compra.getUsuario());

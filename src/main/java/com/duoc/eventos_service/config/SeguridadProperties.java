@@ -11,7 +11,7 @@ import java.util.List;
  * @param issuer       valor exacto del claim 'iss' de los tokens (JWT_ISSUER_URI)
  * @param jwkSetUri    URL con las llaves públicas que firman los tokens (JWT_JWK_SET_URI)
  * @param audiencias   valores aceptados en el claim 'aud', separados por coma (JWT_AUDIENCE)
- * @param claimRol     claim que trae el rol: admin o cliente (JWT_ROL_CLAIM)
+ * @param claimRol     claim que trae el rol: admin o descarga (JWT_ROL_CLAIM)
  * @param claimUsuario claim que identifica al usuario dueño de compras y tickets (JWT_USUARIO_CLAIM)
  */
 @ConfigurationProperties("app.seguridad")

@@ -5,14 +5,26 @@ spring:
   config:
     import: optional:file:.env[.properties]
   datasource:
-    url: ${DB_URL:jdbc:h2:file:./data/eventos}
-    username: ${DB_USERNAME:sa}
-    password: ${DB_PASSWORD:}
+    # PostgreSQL (Amazon RDS). Obligatorias: sin ellas la aplicación no arranca.
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
   jpa:
     hibernate:
       ddl-auto: ${DDL_AUTO:update}
     open-in-view: false
     show-sql: false
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER}
+    password: ${RABBITMQ_PASSWORD}
+    connection-timeout: 5s
+    # El broker confirma cada mensaje recibido y devuelve los que no puede enrutar a una cola
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
   servlet:
     multipart:
       max-file-size: 10MB
@@ -41,6 +53,12 @@ app:
   efs:
     # En el contenedor es /app/efs (volumen /mnt/efs de la EC2, montado desde EFS).
     base-path: ${EFS_BASE_PATH:./efs-local}
+  colas:
+    exchange: ${COLA_EXCHANGE:tickets}
+    # Cola 1: datos de cada operación de ticket. Cola 2: mensajes con error.
+    cola1: ${COLA_1:tickets.cola1}
+    exchange-errores: ${COLA_EXCHANGE_ERRORES:tickets.dlx}
+    cola2: ${COLA_2:tickets.cola2.errores}
   # Proveedor de identidad (Azure). Sin estos valores la aplicación no arranca (ver .env.example).
   seguridad:
     issuer: ${JWT_ISSUER_URI:}

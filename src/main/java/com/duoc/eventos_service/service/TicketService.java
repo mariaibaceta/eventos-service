@@ -317,7 +317,7 @@ public class TicketService {
                 .orElseThrow(() -> new RecursoNoEncontradoException("No existe el ticket con id " + id));
     }
 
-    /** Si quien opera es cliente, el ticket debe ser suyo (403). */
+    /** Si quien opera no es admin, el ticket debe ser suyo (403). */
     private Ticket propio(Ticket ticket) {
         acceso.validarPropietario(ticket.getCompra().getUsuario());
         return ticket;
@@ -341,7 +341,7 @@ public class TicketService {
                 c.getEvento().getId(), c.getEvento().getNombre(), c.getUsuario(), t.getNombreAsistente(),
                 t.getCorreoAsistente(), c.getCantidad(), c.getPrecioUnitario(), c.getPrecioTotal(),
                 t.getEstado().name(), t.getVersion(), t.getS3Key(), t.getRutaEfs(), t.getChecksumSha256(),
-                t.getTamanoBytes(), t.getFechaCreacion(), t.getFechaModificacion(), t.getFechaSubida(),
-                t.getFechaEliminacion(), aviso == null || aviso.isBlank() ? null : aviso);
+                Checksums.hexABase64(t.getChecksumSha256()), t.getTamanoBytes(), t.getFechaCreacion(), t.getFechaModificacion(), t.getFechaSubida(),
+                t.getFechaEliminacion(), aviso == null || aviso.isBlank() ? null : aviso, null);
     }
 }

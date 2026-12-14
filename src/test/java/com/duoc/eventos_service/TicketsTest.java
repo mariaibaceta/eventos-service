@@ -86,7 +86,8 @@ class TicketsTest extends PruebaBase {
         assertThat((String) JsonPath.read(json, "$.estado")).isEqualTo("GENERADO");
         assertThat((String) JsonPath.read(json, "$.aviso")).contains("/api/tickets/" + id + "/subir");
         assertThat(efs().resolve("tickets").resolve((String) JsonPath.read(json, "$.s3Key"))).exists();
-        mvc.perform(get("/api/tickets/" + id + "/descargar")).andExpect(status().isConflict());
+        sinToken.perform(comoDescarga(get("/api/tickets/" + id + "/descargar"), usuario))
+                .andExpect(status().isConflict());
 
         s3.setCaido(false);
         mvc.perform(post("/api/tickets/" + id + "/subir"))
@@ -99,47 +100,54 @@ class TicketsTest extends PruebaBase {
     @Test
     @DisplayName("Descargar: llega el mismo PDF que está en S3 y la cabecera trae su SHA-256")
     void descargaConIntegridad() throws Exception {
-        long compra = crearCompra(crearEvento("Cine", "5000", 30), usuarioNuevo("dani"), 2);
+        String usuario = usuarioNuevo("dani");
+        long compra = crearCompra(crearEvento("Cine", "5000", 30), usuario, 2);
         String json = generarTicket(compra);
         long id = id(json);
         String clave = JsonPath.read(json, "$.s3Key");
 
-        byte[] pdf = mvc.perform(get("/api/tickets/" + id + "/descargar"))
+        byte[] pdf = sinToken.perform(comoDescarga(get("/api/tickets/" + id + "/descargar"), usuario))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType("application/pdf"))
                 .andExpect(header().string("Content-Disposition", containsString("ticket%03d.pdf".formatted(id))))
                 .andReturn().getResponse().getContentAsByteArray();
         assertThat(pdf).isEqualTo(s3.objetos().get(clave).datos());
         assertThat(sha256(pdf)).isEqualTo(JsonPath.read(json, "$.checksumSha256"));
+        assertThat(java.util.Base64.getDecoder().decode((String) JsonPath.read(json, "$.checksumSha256Base64")))
+                .isEqualTo(java.security.MessageDigest.getInstance("SHA-256").digest(pdf));
 
         s3.corromper(clave);
-        mvc.perform(get("/api/tickets/" + id + "/descargar"))
+        sinToken.perform(comoDescarga(get("/api/tickets/" + id + "/descargar"), usuario))
                 .andExpect(status().isBadGateway())
                 .andExpect(jsonPath("$.mensaje", containsString("checksum")));
-        mvc.perform(get("/api/tickets/99999/descargar")).andExpect(status().isNotFound());
+        sinToken.perform(comoDescarga(get("/api/tickets/99999/descargar"), usuario)).andExpect(status().isNotFound());
     }
 
     @Test
     @DisplayName("Descargar por usuario o por evento entrega un ZIP con la estructura de carpetas y SHA256SUMS")
     void descargaZip() throws Exception {
         long evento = crearEvento("Feria", "2000", 100);
+        long otroEvento = crearEvento("Feria 2", "2000", 100);
         String ana = usuarioNuevo("ana");
         String beto = usuarioNuevo("beto");
         generarTicket(crearCompra(evento, ana, 1));
         generarTicket(crearCompra(evento, ana, 2));
+        generarTicket(crearCompra(otroEvento, ana, 1));
         generarTicket(crearCompra(evento, beto, 1));
 
-        Map<String, byte[]> porUsuario = zip(mvc.perform(get("/api/tickets/descargar").param("usuario", ana))
+        Map<String, byte[]> porUsuario = zip(sinToken.perform(comoDescarga(get("/api/tickets/descargar")
+                        .param("usuario", ana), ana))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType("application/zip"))
                 .andReturn().getResponse().getContentAsByteArray());
-        assertThat(porUsuario.keySet()).hasSize(3).contains("SHA256SUMS.txt")
-                .allMatch(n -> n.equals("SHA256SUMS.txt") || n.startsWith("evento" + evento + "/" + ana + "/"));
+        assertThat(porUsuario.keySet()).hasSize(4).contains("SHA256SUMS.txt")
+                .allMatch(n -> n.equals("SHA256SUMS.txt") || n.contains("/" + ana + "/"));
 
-        Map<String, byte[]> porEvento = zip(mvc.perform(get("/api/tickets/descargar")
-                        .param("eventoId", String.valueOf(evento)))
+        Map<String, byte[]> porEvento = zip(sinToken.perform(comoDescarga(get("/api/tickets/descargar")
+                        .param("eventoId", String.valueOf(evento)), ana))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray());
-        assertThat(porEvento).hasSize(4);
+        assertThat(porEvento.keySet()).hasSize(3)
+                .allMatch(n -> n.equals("SHA256SUMS.txt") || n.startsWith("evento" + evento + "/" + ana + "/"));
         String sumas = new String(porEvento.get("SHA256SUMS.txt"), StandardCharsets.UTF_8);
         for (Map.Entry<String, byte[]> e : porEvento.entrySet()) {
             if (!e.getKey().equals("SHA256SUMS.txt")) {
@@ -147,9 +155,11 @@ class TicketsTest extends PruebaBase {
             }
         }
 
-        mvc.perform(get("/api/tickets/descargar")).andExpect(status().isBadRequest());
-        mvc.perform(get("/api/tickets/descargar").param("usuario", "nadie123")).andExpect(status().isNotFound());
-        mvc.perform(get("/api/tickets/descargar").param("eventoId", "99999")).andExpect(status().isNotFound());
+        sinToken.perform(comoDescarga(get("/api/tickets/descargar"), ana)).andExpect(status().isBadRequest());
+        sinToken.perform(comoDescarga(get("/api/tickets/descargar").param("usuario", "nadie123"), "nadie123"))
+                .andExpect(status().isNotFound());
+        sinToken.perform(comoDescarga(get("/api/tickets/descargar").param("eventoId", "99999"), ana))
+                .andExpect(status().isNotFound());
     }
 
     @Test
@@ -205,7 +215,8 @@ class TicketsTest extends PruebaBase {
     @Test
     @DisplayName("Eliminar valida que exista: borra de S3 y EFS; un ticket inexistente o ya eliminado da 404")
     void eliminaValidandoExistencia() throws Exception {
-        String json = generarTicket(crearCompra(crearEvento("Magia", "7000", 10), usuarioNuevo("gabo"), 1));
+        String usuario = usuarioNuevo("gabo");
+        String json = generarTicket(crearCompra(crearEvento("Magia", "7000", 10), usuario, 1));
         long id = id(json);
         String clave = JsonPath.read(json, "$.s3Key");
         Path enEfs = efs().resolve("tickets").resolve(clave);
@@ -221,7 +232,8 @@ class TicketsTest extends PruebaBase {
         mvc.perform(delete("/api/tickets/" + id)).andExpect(status().isNotFound());
         mvc.perform(delete("/api/tickets/99999")).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.mensaje").value("No existe el ticket con id 99999"));
-        mvc.perform(get("/api/tickets/" + id + "/descargar")).andExpect(status().isNotFound());
+        sinToken.perform(comoDescarga(get("/api/tickets/" + id + "/descargar"), usuario))
+                .andExpect(status().isNotFound());
     }
 
     @Test

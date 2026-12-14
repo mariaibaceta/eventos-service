@@ -18,14 +18,15 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
 
     boolean existsByCompraIdAndEstadoNot(Long compraId, EstadoTicket estado);
 
-    /** Historial con filtros opcionales; el filtrado y el orden se resuelven en la base de datos. */
+    /** Historial con filtros opcionales; el filtrado y el orden se resuelven en la base de datos.
+     * El cast indica a PostgreSQL el tipo de las fechas cuando llegan nulas. */
     @Query("""
             select t from Ticket t join fetch t.compra c join fetch c.evento e
             where (:usuario is null or c.usuario = :usuario)
               and (:eventoId is null or e.id = :eventoId)
               and (:estado is null or t.estado = :estado)
-              and (:desde is null or t.fechaCreacion >= :desde)
-              and (:hasta is null or t.fechaCreacion < :hasta)
+              and (cast(:desde as LocalDateTime) is null or t.fechaCreacion >= :desde)
+              and (cast(:hasta as LocalDateTime) is null or t.fechaCreacion < :hasta)
             order by t.fechaCreacion desc, t.id desc""")
     List<Ticket> historial(@Param("usuario") String usuario, @Param("eventoId") Long eventoId,
                            @Param("estado") EstadoTicket estado, @Param("desde") LocalDateTime desde,
