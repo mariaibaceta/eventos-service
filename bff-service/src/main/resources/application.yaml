@@ -1,0 +1,63 @@
+# Configuración sin secretos: todo lo variable se toma de variables de entorno (ver .env.example).
+spring:
+  application:
+    name: bff-service
+  config:
+    import: optional:file:.env[.properties]
+  datasource:
+    # La misma base de eventos-service; el BFF solo usa su tabla solicitudes_compra
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 4
+  sql:
+    init:
+      # schema.sql crea la tabla si no existe
+      mode: always
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER}
+    password: ${RABBITMQ_PASSWORD}
+    connection-timeout: 5s
+    # El broker confirma cada mensaje recibido y devuelve los que no puede enrutar a una cola
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+
+server:
+  port: ${PORT:8081}
+  tomcat:
+    threads:
+      max: 50
+  error:
+    include-stacktrace: never
+    include-message: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+app:
+  eventos:
+    # En la EC2 es el nombre del contenedor dentro de la red de Docker
+    url: ${EVENTOS_URL:http://localhost:8080}
+  colas:
+    exchange: compras
+    solicitudes: compras.solicitudes
+    exchange-errores: compras.dlx
+    errores: compras.errores
+  # Proveedor de identidad (Azure). Sin estos valores la aplicación no arranca (ver .env.example).
+  seguridad:
+    issuer: ${JWT_ISSUER_URI:}
+    jwk-set-uri: ${JWT_JWK_SET_URI:}
+    audiencias: ${JWT_AUDIENCE:}
+    claim-rol: ${JWT_ROL_CLAIM:}
+    claim-usuario: ${JWT_USUARIO_CLAIM:}

@@ -1,0 +1,21 @@
+spring:
+  config:
+    import: ""
+  # PostgreSQL y RabbitMQ corren en contenedores (PruebaBase); Testcontainers entrega la conexión real
+  datasource:
+    url: contenedor
+    username: contenedor
+    password: contenedor
+  rabbitmq:
+    username: contenedor
+    password: contenedor
+app:
+  eventos:
+    espera-respuesta: 1s
+  # Valores ficticios: en las pruebas los tokens se firman con una llave generada en memoria (PruebaBase)
+  seguridad:
+    issuer: https://identidad.pruebas.local/v2.0
+    jwk-set-uri: https://identidad.pruebas.local/keys
+    audiencias: api-eventos-pruebas
+    claim-rol: roles
+    claim-usuario: preferred_username
