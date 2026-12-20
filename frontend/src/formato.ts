@@ -14,7 +14,7 @@ export function partesFecha(iso: string) {
 
 export function fechaLarga(iso: string) {
   const fecha = new Date(iso)
-  return `${larga.format(fecha)}, ${hora.format(fecha)} h`
+  return `${larga.format(fecha)}, ${hora.format(fecha)}\u00a0h`
 }
 
 export const entradas = (n: number) => (n === 1 ? '1 entrada' : `${n} entradas`)

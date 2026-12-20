@@ -3,6 +3,8 @@ name: CI/CD eventos-service
 on:
   push:
     branches: [ "main" ]
+    # La documentación no cambia las imágenes
+    paths-ignore: [ "docs/**", "**.md" ]
   workflow_dispatch:
 
 permissions:
