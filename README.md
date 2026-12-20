@@ -8,6 +8,8 @@ Sistema de venta de entradas con un frontend web y dos microservicios Spring Boo
 
 Todas las llamadas pasan por **API Gateway**, que valida el token JWT de Azure antes de llegar a la EC2; **Spring Security** lo vuelve a validar en cada microservicio y aplica los roles. Cada push a `main` ejecuta un pipeline de **GitHub Actions** que prueba las tres piezas, publica sus imágenes en **Docker Hub** y las despliega en una instancia **EC2**.
 
+El paso a paso de la configuración y las evidencias de funcionamiento están en el [informe del proyecto](docs/Informe_EFT_S9_CDY2204.pdf).
+
 ## Índice
 
 - [Arquitectura](#arquitectura)
@@ -367,6 +369,7 @@ bff-service/                       Backend for Frontend
 └── solicitud/     Estado de cada solicitud en la tabla solicitudes_compra
 frontend/                          React: vistas de ingreso, eventos, compra, tickets y cola
 db/                                Scripts de PostgreSQL
+docs/                              Informe del proyecto
 .github/workflows/deploy.yml       Pipeline CI/CD
 .github/scripts/desplegar-ec2.sh   Montaje de EFS, RabbitMQ y despliegue en la EC2
 ```
