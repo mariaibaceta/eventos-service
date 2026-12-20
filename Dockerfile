@@ -18,4 +18,4 @@ ENV EFS_BASE_PATH=/app/efs \
     TZ=America/Santiago
 USER 1000
 EXPOSE 8080
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "app.jar"]
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=55", "-XX:+UseSerialGC", "-jar", "app.jar"]

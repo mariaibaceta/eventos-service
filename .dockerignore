@@ -7,3 +7,7 @@ efs-local
 *.pem
 .idea
 .vscode
+bff-service
+frontend
+db
+docs
