@@ -24,9 +24,10 @@ import java.util.stream.Stream;
 
 /**
  * Todas las rutas exigen un JWT válido de Azure (firma, issuer, audiencia y vigencia), salvo el health check.
- * El rol llega en un claim configurable y se transforma en ROLE_admin o ROLE_descarga:
- * descarga solo puede descargar tickets y admin puede usar todo lo demás.
- * La propiedad de los tickets (descarga solo obtiene los suyos) se valida en ControlAcceso.
+ * El rol llega en un claim configurable y se transforma en ROLE_admin o ROLE_cliente:
+ * admin puede usar todo; cliente consulta los eventos y ve y descarga sus compras y tickets.
+ * Las compras del cliente entran por la cola del BFF; aquí las registra el admin al procesarla.
+ * La propiedad de los datos (el cliente solo obtiene los suyos) se valida en ControlAcceso.
  */
 @Configuration
 @EnableWebSecurity
@@ -34,7 +35,7 @@ import java.util.stream.Stream;
 public class SecurityConfig {
 
     public static final String ADMIN = "admin";
-    public static final String DESCARGA = "descarga";
+    public static final String CLIENTE = "cliente";
 
     @Bean
     SecurityFilterChain cadenaSeguridad(HttpSecurity http, SeguridadProperties props, RespuestasSeguridad respuestas)
@@ -47,8 +48,12 @@ public class SecurityConfig {
                 .authorizeHttpRequests(rutas -> rutas
                         .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
                         .requestMatchers("/error").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/tickets/descargar", "/api/tickets/*/descargar")
-                        .hasRole(DESCARGA)
+                        .requestMatchers(HttpMethod.GET, "/api/eventos/estadisticas", "/api/eventos/*/estadisticas")
+                        .hasRole(ADMIN)
+                        .requestMatchers(HttpMethod.GET, "/api/eventos", "/api/eventos/*", "/api/compras/*",
+                                "/api/compras/*/resumen", "/api/resumen/descargar/*", "/api/tickets/*",
+                                "/api/tickets/*/descargar")
+                        .hasAnyRole(ADMIN, CLIENTE)
                         .anyRequest().hasRole(ADMIN))
                 .oauth2ResourceServer(o -> o
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(conversor(props.claimRol())))

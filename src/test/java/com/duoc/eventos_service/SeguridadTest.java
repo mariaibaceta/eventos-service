@@ -69,73 +69,85 @@ class SeguridadTest extends PruebaBase {
     }
 
     @Test
-    @DisplayName("Rol descarga: descarga sus tickets por id, por usuario y por evento; cualquier otro endpoint da 403")
-    void descargaSoloPuedeDescargar() throws Exception {
-        long evento = crearEvento("Solo descarga", "1000", 10);
+    @DisplayName("Rol cliente: ve los eventos y ve y descarga lo suyo; cualquier otro endpoint da 403")
+    void clienteSoloConsultaYDescarga() throws Exception {
+        long evento = crearEvento("Permisos cliente", "1000", 10);
         String usuario = usuarioNuevo("cli");
         long compra = crearCompra(evento, usuario, 1);
         long ticket = id(generarTicket(compra));
 
-        for (MockHttpServletRequestBuilder req : List.of(get("/api/tickets/" + ticket + "/descargar"),
+        for (MockHttpServletRequestBuilder req : List.of(get("/api/eventos"), get("/api/eventos/" + evento),
+                get("/api/compras/" + compra), get("/api/compras/" + compra + "/resumen"),
+                get("/api/resumen/descargar/" + compra), get("/api/tickets/" + ticket), get("/api/tickets/historial"),
+                get("/api/tickets/" + ticket + "/descargar"),
                 get("/api/tickets/descargar").param("usuario", usuario),
                 get("/api/tickets/descargar").param("eventoId", String.valueOf(evento)))) {
-            sinToken.perform(comoDescarga(req, usuario)).andExpect(status().isOk());
+            sinToken.perform(comoCliente(req, usuario)).andExpect(status().isOk());
         }
 
         String bucket = "/s3/" + FakeS3Client.BUCKET;
         for (MockHttpServletRequestBuilder req : List.of(
-                get("/api/eventos"), get("/api/eventos/" + evento), json(post("/api/eventos")),
-                get("/api/eventos/" + evento + "/estadisticas"), get("/api/eventos/estadisticas"),
-                json(post("/api/compras")), get("/api/compras/" + compra), get("/api/compras/" + compra + "/resumen"),
-                get("/api/resumen/descargar/" + compra),
-                json(post("/api/tickets")), post("/api/tickets/" + ticket + "/subir"), get("/api/tickets/" + ticket),
-                json(put("/api/tickets/" + ticket)), delete("/api/tickets/" + ticket), get("/api/tickets/historial"),
+                json(post("/api/eventos")), get("/api/eventos/" + evento + "/estadisticas"),
+                get("/api/eventos/estadisticas"), json(post("/api/compras")),
+                json(post("/api/tickets")), post("/api/tickets/" + ticket + "/subir"),
+                json(put("/api/tickets/" + ticket)), delete("/api/tickets/" + ticket),
                 get(bucket + "/objects"), get(bucket + "/object").param("key", "a.txt"),
                 post(bucket + "/object"), put(bucket + "/object"), delete(bucket + "/object"),
                 post("/api/cola/procesar"), get("/api/cola/errores"))) {
-            sinToken.perform(comoDescarga(req, usuario))
+            sinToken.perform(comoCliente(req, usuario))
                     .andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.mensaje", containsString("rol")));
         }
+        // El rol de la versión anterior ya no da acceso
+        sinToken.perform(conToken(get("/api/tickets/" + ticket + "/descargar"), token("descarga", usuario)))
+                .andExpect(status().isForbidden());
     }
 
     @Test
-    @DisplayName("Rol admin: no puede descargar tickets (403), tampoco por /s3; el rol se acepta como texto")
-    void adminNoDescargaTickets() throws Exception {
-        long evento = crearEvento("Sin descarga", "1000", 10);
+    @DisplayName("Rol admin: descarga tickets de cualquier usuario; el rol se acepta como texto")
+    void adminDescargaTickets() throws Exception {
+        long evento = crearEvento("Descarga admin", "1000", 10);
         String usuario = usuarioNuevo("cli");
         String ticket = generarTicket(crearCompra(evento, usuario, 1));
         String clave = com.jayway.jsonpath.JsonPath.read(ticket, "$.s3Key");
 
-        mvc.perform(get("/api/tickets/" + id(ticket))).andExpect(status().isOk());
-        mvc.perform(get("/api/tickets/" + id(ticket) + "/descargar")).andExpect(status().isForbidden());
-        mvc.perform(get("/api/tickets/descargar").param("usuario", usuario)).andExpect(status().isForbidden());
-        mvc.perform(get("/s3/" + FakeS3Client.BUCKET + "/object").param("key", clave))
-                .andExpect(status().isForbidden());
-
+        mvc.perform(get("/api/tickets/" + id(ticket) + "/descargar")).andExpect(status().isOk());
+        mvc.perform(get("/api/tickets/descargar").param("usuario", usuario)).andExpect(status().isOk());
+        mvc.perform(get("/s3/" + FakeS3Client.BUCKET + "/object").param("key", clave)).andExpect(status().isOk());
         sinToken.perform(conToken(get("/api/eventos/estadisticas"), firmar(c -> c.claim("roles", "Admin"))))
                 .andExpect(status().isOk());
     }
 
     @Test
-    @DisplayName("Rol descarga sobre tickets de otro usuario: 403; por evento recibe solo los suyos")
-    void descargaSoloLoPropio() throws Exception {
+    @DisplayName("Rol cliente sobre compras o tickets de otro usuario: 403; por evento recibe solo los suyos")
+    void clienteSoloLoPropio() throws Exception {
         long evento = crearEvento("Ajeno", "5000", 50);
         String duena = usuarioNuevo("duena");
         String otro = usuarioNuevo("otro");
-        long ticketAjeno = id(generarTicket(crearCompra(evento, duena, 1)));
+        long compraAjena = crearCompra(evento, duena, 1);
+        long ticketAjeno = id(generarTicket(compraAjena));
         generarTicket(crearCompra(evento, otro, 1));
 
-        sinToken.perform(comoDescarga(get("/api/tickets/" + ticketAjeno + "/descargar"), otro))
+        sinToken.perform(comoCliente(get("/api/tickets/" + ticketAjeno + "/descargar"), otro))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.mensaje", containsString("otro usuario")));
-        sinToken.perform(comoDescarga(get("/api/tickets/descargar").param("usuario", duena), otro))
+        sinToken.perform(comoCliente(get("/api/tickets/" + ticketAjeno), otro)).andExpect(status().isForbidden());
+        sinToken.perform(comoCliente(get("/api/compras/" + compraAjena), otro)).andExpect(status().isForbidden());
+        sinToken.perform(comoCliente(get("/api/compras/" + compraAjena + "/resumen"), otro))
                 .andExpect(status().isForbidden());
-        sinToken.perform(comoDescarga(get("/api/tickets/descargar").param("eventoId", String.valueOf(evento)), otro))
+        sinToken.perform(comoCliente(get("/api/tickets/historial").param("usuario", duena), otro))
+                .andExpect(status().isForbidden());
+        sinToken.perform(comoCliente(get("/api/tickets/historial"), otro))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.tickets[0].usuario").value(otro));
+        sinToken.perform(comoCliente(get("/api/tickets/descargar").param("usuario", duena), otro))
+                .andExpect(status().isForbidden());
+        sinToken.perform(comoCliente(get("/api/tickets/descargar").param("eventoId", String.valueOf(evento)), otro))
                 .andExpect(status().isOk())
                 .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION, containsString("_" + otro)));
         // Un token sin el claim de usuario no puede descargar
-        sinToken.perform(comoDescarga(get("/api/tickets/" + ticketAjeno + "/descargar"), null))
+        sinToken.perform(comoCliente(get("/api/tickets/" + ticketAjeno + "/descargar"), null))
                 .andExpect(status().isForbidden());
     }
 

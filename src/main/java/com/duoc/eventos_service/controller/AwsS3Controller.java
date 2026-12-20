@@ -35,7 +35,6 @@ public class AwsS3Controller {
     @GetMapping("/object")
     public ResponseEntity<byte[]> descargar(@PathVariable String bucket, @RequestParam String key) {
         servicio.validarBucketPermitido(bucket);
-        servicio.validarNoEsTicket(key);
         byte[] datos = servicio.descargar(bucket, key);
         String nombre = key.substring(key.lastIndexOf('/') + 1);
         return Descargas.archivo(new ArchivoDescarga(nombre, "application/octet-stream", datos,

@@ -133,9 +133,9 @@ public abstract class PruebaBase {
                 .build();
     }
 
-    /** Agrega a la petición un token con el rol descarga y el usuario indicado. */
-    protected static MockHttpServletRequestBuilder comoDescarga(MockHttpServletRequestBuilder req, String usuario) {
-        return req.header(HttpHeaders.AUTHORIZATION, bearer(token("descarga", usuario)));
+    /** Agrega a la petición un token con el rol cliente y el usuario indicado. */
+    protected static MockHttpServletRequestBuilder comoCliente(MockHttpServletRequestBuilder req, String usuario) {
+        return req.header(HttpHeaders.AUTHORIZATION, bearer(token("cliente", usuario)));
     }
 
     protected static String bearer(String token) {

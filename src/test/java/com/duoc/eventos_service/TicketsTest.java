@@ -86,7 +86,7 @@ class TicketsTest extends PruebaBase {
         assertThat((String) JsonPath.read(json, "$.estado")).isEqualTo("GENERADO");
         assertThat((String) JsonPath.read(json, "$.aviso")).contains("/api/tickets/" + id + "/subir");
         assertThat(efs().resolve("tickets").resolve((String) JsonPath.read(json, "$.s3Key"))).exists();
-        sinToken.perform(comoDescarga(get("/api/tickets/" + id + "/descargar"), usuario))
+        sinToken.perform(comoCliente(get("/api/tickets/" + id + "/descargar"), usuario))
                 .andExpect(status().isConflict());
 
         s3.setCaido(false);
@@ -106,7 +106,7 @@ class TicketsTest extends PruebaBase {
         long id = id(json);
         String clave = JsonPath.read(json, "$.s3Key");
 
-        byte[] pdf = sinToken.perform(comoDescarga(get("/api/tickets/" + id + "/descargar"), usuario))
+        byte[] pdf = sinToken.perform(comoCliente(get("/api/tickets/" + id + "/descargar"), usuario))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType("application/pdf"))
                 .andExpect(header().string("Content-Disposition", containsString("ticket%03d.pdf".formatted(id))))
@@ -117,10 +117,10 @@ class TicketsTest extends PruebaBase {
                 .isEqualTo(java.security.MessageDigest.getInstance("SHA-256").digest(pdf));
 
         s3.corromper(clave);
-        sinToken.perform(comoDescarga(get("/api/tickets/" + id + "/descargar"), usuario))
+        sinToken.perform(comoCliente(get("/api/tickets/" + id + "/descargar"), usuario))
                 .andExpect(status().isBadGateway())
                 .andExpect(jsonPath("$.mensaje", containsString("checksum")));
-        sinToken.perform(comoDescarga(get("/api/tickets/99999/descargar"), usuario)).andExpect(status().isNotFound());
+        sinToken.perform(comoCliente(get("/api/tickets/99999/descargar"), usuario)).andExpect(status().isNotFound());
     }
 
     @Test
@@ -135,7 +135,7 @@ class TicketsTest extends PruebaBase {
         generarTicket(crearCompra(otroEvento, ana, 1));
         generarTicket(crearCompra(evento, beto, 1));
 
-        Map<String, byte[]> porUsuario = zip(sinToken.perform(comoDescarga(get("/api/tickets/descargar")
+        Map<String, byte[]> porUsuario = zip(sinToken.perform(comoCliente(get("/api/tickets/descargar")
                         .param("usuario", ana), ana))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType("application/zip"))
@@ -143,7 +143,7 @@ class TicketsTest extends PruebaBase {
         assertThat(porUsuario.keySet()).hasSize(4).contains("SHA256SUMS.txt")
                 .allMatch(n -> n.equals("SHA256SUMS.txt") || n.contains("/" + ana + "/"));
 
-        Map<String, byte[]> porEvento = zip(sinToken.perform(comoDescarga(get("/api/tickets/descargar")
+        Map<String, byte[]> porEvento = zip(sinToken.perform(comoCliente(get("/api/tickets/descargar")
                         .param("eventoId", String.valueOf(evento)), ana))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray());
         assertThat(porEvento.keySet()).hasSize(3)
@@ -155,10 +155,10 @@ class TicketsTest extends PruebaBase {
             }
         }
 
-        sinToken.perform(comoDescarga(get("/api/tickets/descargar"), ana)).andExpect(status().isBadRequest());
-        sinToken.perform(comoDescarga(get("/api/tickets/descargar").param("usuario", "nadie123"), "nadie123"))
+        sinToken.perform(comoCliente(get("/api/tickets/descargar"), ana)).andExpect(status().isBadRequest());
+        sinToken.perform(comoCliente(get("/api/tickets/descargar").param("usuario", "nadie123"), "nadie123"))
                 .andExpect(status().isNotFound());
-        sinToken.perform(comoDescarga(get("/api/tickets/descargar").param("eventoId", "99999"), ana))
+        sinToken.perform(comoCliente(get("/api/tickets/descargar").param("eventoId", "99999"), ana))
                 .andExpect(status().isNotFound());
     }
 
@@ -232,7 +232,7 @@ class TicketsTest extends PruebaBase {
         mvc.perform(delete("/api/tickets/" + id)).andExpect(status().isNotFound());
         mvc.perform(delete("/api/tickets/99999")).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.mensaje").value("No existe el ticket con id 99999"));
-        sinToken.perform(comoDescarga(get("/api/tickets/" + id + "/descargar"), usuario))
+        sinToken.perform(comoCliente(get("/api/tickets/" + id + "/descargar"), usuario))
                 .andExpect(status().isNotFound());
     }
 

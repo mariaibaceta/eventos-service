@@ -3,7 +3,6 @@ package com.duoc.eventos_service.service;
 import com.duoc.eventos_service.dto.S3ObjectDto;
 import com.duoc.eventos_service.exception.AlmacenamientoException;
 import com.duoc.eventos_service.exception.ConflictoException;
-import com.duoc.eventos_service.exception.PermisoDenegadoException;
 import com.duoc.eventos_service.exception.RecursoNoEncontradoException;
 import com.duoc.eventos_service.exception.S3AccesoDenegadoException;
 import com.duoc.eventos_service.exception.SolicitudInvalidaException;
@@ -21,15 +20,12 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
-import java.util.regex.Pattern;
 
 /** Operaciones sobre S3. Toda eliminación o reemplazo valida antes que el objeto exista. */
 @Service
 public class AwsS3Service {
 
     private static final Logger LOG = LoggerFactory.getLogger(AwsS3Service.class);
-
-    private static final Pattern TICKET = Pattern.compile("evento\\d+/[^/]+/ticket\\d+\\.pdf");
 
     private final S3Client s3;
     private final String bucketTickets;
@@ -51,13 +47,6 @@ public class AwsS3Service {
         if (!bucketTickets().equals(bucket)) {
             LOG.warn("Intento de operar sobre un bucket no permitido: {}", bucket);
             throw new RecursoNoEncontradoException("El bucket indicado no existe o no está disponible");
-        }
-    }
-
-    /** Los PDF de tickets solo se descargan por /api/tickets, que exige el rol descarga y verifica al dueño. */
-    public void validarNoEsTicket(String clave) {
-        if (TICKET.matcher(clave).matches()) {
-            throw new PermisoDenegadoException("Los tickets se descargan con GET /api/tickets/{id}/descargar");
         }
     }
 
