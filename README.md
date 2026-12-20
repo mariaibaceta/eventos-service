@@ -314,7 +314,7 @@ Las de `bff-service` cubren el resumen y el mensaje publicado, la compra y el ti
 
 ## Despliegue continuo
 
-`.github/workflows/deploy.yml` se ejecuta con cada push a `main` (también se puede lanzar a mano):
+`.github/workflows/deploy.yml` se ejecuta con cada push a `main` que no sea solo de documentación (también se puede lanzar a mano):
 
 1. **Pruebas:** en paralelo, `./mvnw verify` de los dos microservicios (JDK 21) y las pruebas y la compilación del frontend (Node 24).
 2. **Imágenes:** construye y publica `eventos-service`, `bff-service` y `eventos-frontend` en Docker Hub, con las etiquetas `latest` y el sha del commit.
